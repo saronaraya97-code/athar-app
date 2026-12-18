@@ -21,6 +21,7 @@ import datetime as dt
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import ee
 
@@ -35,6 +36,8 @@ EDGE = 0.012            # track edges: strength threshold
 MIN_PIXELS = 8          # track edges: at least ~80 m long
 MAX_SLOPE = 12          # track edges: ignore steeper ground (dune faces)
 MAX_POINTS = 600        # keep the longest track flags only, so the app file stays small
+TILE_DEG = 0.1          # track search runs in tiles of about 10 x 11 km, so no request hits the time limit
+MAX_IMAGES = 12         # clearest images per season used for the track search
 
 
 def init():
@@ -102,12 +105,13 @@ def vegetation(hab, region, last):
     return counts, flagged['features']
 
 
-def tracks(hab, region, before, after):
-    habitat = ee.Image(0).paint(hab, 1).clip(region)
+def tracks_tile(hab, tile, before, after):
+    habitat = ee.Image(0).paint(hab, 1).clip(tile)
 
     def brightness(dates):
-        return (s2(region).filterDate(dates[0], dates[1])
+        return (s2(tile).filterDate(dates[0], dates[1])
                 .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 20))
+                .sort('CLOUDY_PIXEL_PERCENTAGE').limit(MAX_IMAGES)
                 .map(lambda img: img.select(['B2', 'B3', 'B4', 'B8']).divide(10000)
                      .reduce(ee.Reducer.mean()).rename('b').updateMask(clear(img)))
                 .median())
@@ -120,12 +124,41 @@ def tracks(hab, region, before, after):
     new = edges(brightness(after)).And(old.Not()).And(flat).And(habitat.eq(1)).selfMask()
     long_enough = new.updateMask(new.connectedPixelCount(100, True).gte(MIN_PIXELS)).toInt()
     pts = (long_enough.addBands(long_enough)
-           .reduceToVectors(reducer=ee.Reducer.count(), geometry=region, scale=10, geometryType='centroid',
-                            eightConnected=True, labelProperty='flag', maxPixels=1e10, tileScale=4)
+           .reduceToVectors(reducer=ee.Reducer.count(), geometry=tile, scale=10, geometryType='centroid',
+                            eightConnected=True, labelProperty='flag', maxPixels=1e9, tileScale=4)
            .filter(ee.Filter.gte('count', MIN_PIXELS))
-           .sort('count', False).limit(MAX_POINTS)
            .getInfo())
     return pts['features']
+
+
+def tracks(hab, before, after):
+    """Returns (points, tiles done, tiles in total). Tiles without habitat are skipped; a failed tile is retried once."""
+    ring = hab.geometry().bounds().coordinates().get(0).getInfo()
+    x0, x1 = min(p[0] for p in ring), max(p[0] for p in ring)
+    y0, y1 = min(p[1] for p in ring), max(p[1] for p in ring)
+    tiles, x = [], x0
+    while x < x1:
+        y = y0
+        while y < y1:
+            tiles.append(ee.Geometry.Rectangle([x, y, min(x + TILE_DEG, x1), min(y + TILE_DEG, y1)]))
+            y += TILE_DEG
+        x += TILE_DEG
+    with_hab = [t for t in tiles if hab.filterBounds(t).size().getInfo() > 0]
+
+    def one(t):
+        for attempt in (1, 2):
+            try:
+                return tracks_tile(hab, t, before, after)
+            except Exception as e:  # time-outs or service errors: try once more, then skip this tile
+                err = e
+        print('  tile skipped:', str(err)[:120])
+        return None
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(one, with_hab))
+    pts = [p for r in results if r for p in r]
+    pts.sort(key=lambda f: -f['properties']['count'])
+    return pts[:MAX_POINTS], sum(r is not None for r in results), len(with_hab)
 
 
 def rnd(c, n=5):
@@ -142,11 +175,15 @@ def main():
 
     counts, veg = vegetation(hab, region, last)
     print('Patches by status:', counts)
-    trk = tracks(hab, region, before, after)
-    print('Possible new tracks:', len(trk))
+    try:
+        trk, done, total = tracks(hab, before, after)
+    except Exception as e:  # keep the vegetation results even if the track search fails as a whole
+        print('Track search failed:', str(e)[:200])
+        trk, done, total = [], 0, 0
+    print(f'Possible new tracks: {len(trk)} (tiles searched {done} of {total})')
 
     data = {
-        'made': today.isoformat(), 'veg_years': f'{FIRST}-{last}', 'track_seasons': [list(before), list(after)], 'counts': counts,
+        'made': today.isoformat(), 'veg_years': f'{FIRST}-{last}', 'track_seasons': [list(before), list(after)], 'track_tiles': [done, total], 'counts': counts,
         'veg': [{'type': 'Feature', 'geometry': {'type': f['geometry']['type'], 'coordinates': rnd(f['geometry']['coordinates'])},
                  'properties': {'status': f['properties']['status'], 'early': round(f['properties']['ndvi_early'], 3),
                                 'late': round(f['properties']['ndvi_late'], 3), 'slope': round(f['properties']['slope'], 5),
