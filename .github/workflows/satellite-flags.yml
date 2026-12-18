@@ -1,5 +1,6 @@
 # Updates the satellite flags in the app (monitor_data.json) once a month, and on demand from the Actions tab.
-# Needs one repository secret, EE_KEY: the JSON key of a Google Cloud service account that can use Earth Engine.
+# Needs one repository secret, EE_KEY: the JSON key of a Google Cloud service account with the roles
+# "Earth Engine Resource Writer" and "Service Usage Consumer" in the Earth Engine project.
 name: Satellite flags
 
 on:
