@@ -32,6 +32,8 @@ OUT = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__fi
 FIRST = 2019            # first year of the vegetation trend
 MONTHS = (2, 4)         # February to April each year
 SD_FLAG = 1.5           # vegetation flag: trend this many standard deviations from the typical patch
+RING_M = 250            # 'is it still greener than the sand around it': compare with non-habitat ground within this distance
+CONTRAST = 0.005        # NDVI above the surrounding sand that counts as a plant signal (sparse shrubs give small differences)
 EDGE = 0.012            # track edges: strength threshold
 MIN_PIXELS = 8          # track edges: at least ~80 m long
 MAX_SLOPE = 12          # track edges: ignore steeper ground (dune faces)
@@ -99,13 +101,29 @@ def vegetation(hab, region, last):
                                   ee.Algorithms.If(rel.gt(sd.multiply(SD_FLAG)), 'recovery', 'stable'))
         return f.set({'rel_slope': rel, 'status': status})
 
-    out = stats.map(label)
+    # Plant signal now: each patch's NDVI (latest two seasons) minus the NDVI of the non-habitat ground around it.
+    # A patch that is still greener than the sand next to it most likely still has plant cover; this checks the 2011-13 map.
+    nonhab = ee.Image(0).paint(hab, 1).eq(0)
+    bg = (late.updateMask(nonhab).rename('bg')
+          .reduceRegions(collection=hab.map(lambda f: f.setGeometry(f.geometry().buffer(RING_M))),
+                         reducer=ee.Reducer.mean(), scale=10, tileScale=4)
+          .filter(ee.Filter.notNull(['mean'])))
+    bg_d = ee.Dictionary.fromLists(bg.aggregate_array('HID').map(lambda x: ee.Number(x).format('%d')), bg.aggregate_array('mean'))
+
+    def contrast(f):
+        key = ee.Number(f.get('HID')).format('%d')
+        c = ee.Algorithms.If(bg_d.contains(key), ee.Number(f.get('ndvi_late')).subtract(ee.Number(bg_d.get(key))), None)
+        return f.set({'contrast': c})
+
+    out = stats.map(label).map(contrast)
     counts = out.aggregate_histogram('status').getInfo()
     flagged = (out.filter(ee.Filter.inList('status', ['decline', 'recovery']))
                .map(lambda f: f.simplify(5))
                .select(['status', 'ndvi_early', 'ndvi_late', 'slope', 'SUBTYPE'])
                .getInfo())
-    return counts, flagged['features']
+    every = (out.filter(ee.Filter.notNull(['contrast'])).map(lambda f: f.simplify(15))
+             .select(['status', 'contrast', 'ndvi_late']).getInfo())
+    return counts, flagged['features'], every['features']
 
 
 def tracks_tile(hab, tile, before, after):
@@ -176,8 +194,10 @@ def main():
     region = hab.geometry().bounds().buffer(2000)
     print(f'Vegetation {FIRST}-{last} (months {MONTHS[0]}-{MONTHS[1]}); tracks {before} -> {after}')
 
-    counts, veg = vegetation(hab, region, last)
+    counts, veg, every = vegetation(hab, region, last)
     print('Patches by status:', counts)
+    sig = sum(1 for f in every if f['properties']['contrast'] > CONTRAST)
+    print(f'Plant signal (greener than surrounding sand by > {CONTRAST}): {sig} of {len(every)} patches')
     try:
         if not TRACKS:
             raise RuntimeError('track search is off (TRACKS=1 to run it)')
@@ -194,6 +214,9 @@ def main():
                  'properties': {'status': f['properties']['status'], 'early': round(f['properties']['ndvi_early'], 3),
                                 'late': round(f['properties']['ndvi_late'], 3), 'slope': round(f['properties']['slope'], 5),
                                 'years': f'{FIRST}-{last}', 'sub': f['properties'].get('SUBTYPE')}} for f in veg],
+        'patches': {'ring_m': RING_M, 'contrast_min': CONTRAST, 'season': f'{last - 1}-{last}, months {MONTHS[0]}-{MONTHS[1]}',
+                    'features': [{'type': 'Feature', 'geometry': {'type': f['geometry']['type'], 'coordinates': rnd(f['geometry']['coordinates'], 5)},
+                                  'properties': {'s': {'decline': 'd', 'recovery': 'r'}.get(f['properties']['status'], 's'), 'c': round(f['properties']['contrast'], 4)}} for f in every]},
         'tracks': [{'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': rnd(f['geometry']['coordinates'])},
                     'properties': {'len': f['properties']['count'] * 10, 'before': '/'.join(before), 'after': '/'.join(after)}} for f in trk],
     }
