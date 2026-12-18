@@ -119,6 +119,9 @@ def vegetation(hab, region, last):
     counts = {}
     for f in every:
         counts[f['properties']['status']] = counts.get(f['properties']['status'], 0) + 1
+    for f in every:
+        f['geometry'] = polygonal(f['geometry']) if f.get('geometry') else None
+    every = [f for f in every if f['geometry']]
     flagged = [f for f in every if f['properties']['status'] in ('decline', 'recovery')]
     return counts, flagged, [f for f in every if f['properties'].get('contrast') is not None]
 
@@ -177,6 +180,19 @@ def tracks(hab, before, after):
     pts = [p for r in results if r for p in r]
     pts.sort(key=lambda f: -f['properties']['count'])
     return pts[:MAX_POINTS], sum(r is not None for r in results), len(with_hab)
+
+
+def polygonal(g):
+    """Polygon or MultiPolygon for the app; simplifying can turn a patch into a GeometryCollection, keep its polygon parts."""
+    if g['type'] in ('Polygon', 'MultiPolygon'):
+        return g
+    parts = []
+    for x in g.get('geometries', []):
+        if x['type'] == 'Polygon':
+            parts.append(x['coordinates'])
+        elif x['type'] == 'MultiPolygon':
+            parts.extend(x['coordinates'])
+    return {'type': 'MultiPolygon', 'coordinates': parts} if parts else None
 
 
 def rnd(c, n=5):
