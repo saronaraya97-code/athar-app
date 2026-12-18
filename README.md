@@ -1,5 +1,7 @@
 # Athar
 
+**Try it in 2 minutes:** see [DEMO.md](DEMO.md). Licence: [LICENSE](LICENSE) (MIT for the team's code; data and libraries keep their own terms).
+
 A desert route that keeps off protected plants. Team TriplePoint, Tatweer Hackathon Edition 2, Track 1 Environment.
 
 This repository holds the published web app. Detours are untested ground: check the terrain before driving.
