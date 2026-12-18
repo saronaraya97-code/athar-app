@@ -43,6 +43,7 @@ def init():
     key = os.environ.get('EE_KEY')
     if key:
         email = json.loads(key)['client_email']
+        print(f'Signing in to Earth Engine as {email} (project {PROJECT})')
         ee.Initialize(ee.ServiceAccountCredentials(email, key_data=key), project=PROJECT)
     else:
         ee.Authenticate()
