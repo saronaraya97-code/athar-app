@@ -2,9 +2,9 @@
  * App files: network first, so a new version is used as soon as it is online; the saved copy is used when there is no signal.
  * Map tiles, imagery and fonts: saved the first time they are seen, then read from the phone (oldest removed past the limit).
  * Routing, place search and live data: always from the network. */
-const V = 'athar-app-20261218h', TILES = 'athar-tiles-1', MAX_TILES = 2500;
+const V = 'athar-app-20261218i', TILES = 'athar-tiles-1', MAX_TILES = 2500;
 const CORE = ['./', 'index.html', 'style.css', 'maplibre-gl.css', 'maplibre-gl.js', 'proj4.js', 'geo.js', 'engine.js', 'live.js', 'roads.js', 'keys.js', 'layer3d.js', 'circuits.js', 'i18n.js', 'services.js', 'app.js', 'qrcode.js', 'features.js',
-  'asab_exact.js', 'habitat_overview.js', 'inter.woff2', 'falcon.webp', 'desert.webp', 'dune.webp', 'habitat.webp', 'shrub.webp', 'icon-192.png', 'manifest.webmanifest', 'monitor_data.json'];
+  'asab_exact.js', 'habitat_overview.js', 'inter.woff2', 'falcon.webp', 'desert.webp', 'dune.webp', 'habitat.webp', 'shrub.webp', 'icon-192.png', 'manifest.webmanifest', 'monitor_data.json', 'monitor_patches.json'];
 const TILE_HOSTS = ['tiles.openfreemap.org', 'tiles.maps.eox.at', 's3.amazonaws.com', 'ibasemaps-api.arcgis.com', 'server.arcgisonline.com', 'services.arcgisonline.com'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => Promise.all(CORE.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting())));

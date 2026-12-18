@@ -141,7 +141,52 @@
     return `<div class="fx-convoy" data-b="${before}" data-a="${after}"><div class="fx-cv-top"><b>${T('convoy')}</b><span class="fx-step"><button data-d="-1" aria-label="${T('fewer')}">−</button><output>${n}</output><button data-d="1" aria-label="${T('more')}">+</button></span><small>${T('cars')}</small></div>
       <p class="fx-unit">${T('vkmLong')}</p><div class="big"><div><b class="r">${vnum(before, n)}</b><small>${T('withoutA')}</small></div><div><b class="g">${vnum(after, n)}</b><small>${T('withA')}</small></div>${before - after > 1 ? `<div><b class="g">${vnum(before - after, n)}</b><small>${T('avoided')}</small></div>` : ''}</div><p class="fx-fine">${T('convoyNote')}</p></div>`; }
   function convoyWire(root) { const e = root.querySelector('.fx-convoy'); if (!e) return; e.querySelectorAll('[data-d]').forEach((btn) => (btn.onclick = (ev) => { ev.stopPropagation(); const n = Math.max(1, Math.min(99, store.get('cars', 10) + +btn.dataset.d)); store.set('cars', n); const neu = document.createElement('div'); neu.innerHTML = convoyHtml(+e.dataset.b, +e.dataset.a); e.replaceWith(neu.firstElementChild); convoyWire(root); })); }
-  function onCard(p, b, pen) { if (!p || p.offIn < 1) return; const after = pen ? p.after.ins : p.acc.size ? A2.revised(p, p.acc).ins : p.offIn, sh_ = b.querySelector('[data-a=share]'), row = sh_ && sh_.closest('.two'); if (!row) return; row.insertAdjacentHTML('beforebegin', convoyHtml(p.offIn, Math.max(0, after))); convoyWire(b); }
+  function onCard(p, b, pen) { if (!p) return; try { groundCard(p, b, pen); } catch (e) {} if (p.offIn < 1) return; const after = pen ? p.after.ins : p.acc.size ? A2.revised(p, p.acc).ins : p.offIn, sh_ = b.querySelector('[data-a=share]'), row = sh_ && sh_.closest('.two'); if (!row) return; row.insertAdjacentHTML('beforebegin', convoyHtml(p.offIn, Math.max(0, after))); convoyWire(b); }
+
+  function groundCard(p, b, pen) { terrainRows(p, b); steepNote(p, b, pen); const sh_ = b.querySelector('[data-a=share]'), row = sh_ && sh_.closest('.two'); if (!row) return; const h = mapCheckHtml(p) + checklistHtml(p); if (h) { row.insertAdjacentHTML('beforebegin', h); checklistWire(p, b); } }
+  // ================================================================ 3c. ground: terrain of each detour, satellite check of the old map, leader checklist
+  /* Terrain: slope along each suggested detour from the same 30 m elevation tiles as the height profile. Small dunes can be
+   * missed at 30 m, so "flat" means "no large slopes found", not "safe". Steep detours are not accepted by "Use all". */
+  const SLOPE = 12;   // degrees over a 30 m step counts as steep (30 m data smooths dune faces, so real slopes are steeper)
+  async function slopeOf(u) { const cum = G.cumulative(u), L = cum[cum.length - 1]; if (L < 60) return { L, steep: 0, max: 0 };
+    const n = Math.max(2, Math.floor(L / 30)), pts = []; for (let i = 0; i <= n; i++) pts.push(G.pointAt(u, cum, (L * i) / n)); const h = await X.heights(X.ll(pts), 13); if (!h) throw new Error('no heights');
+    const d = L / n; let steep = 0, mx = 0; for (let i = 1; i < h.length; i++) { const sl = Math.atan(Math.abs(h[i] - h[i - 1]) / d) * 57.3; mx = Math.max(mx, sl); if (sl > SLOPE) steep += d; } return { L, steep, max: mx }; }
+  /* Compared with the stretch of the original route it replaces: the convoy was going to drive that ground anyway, so a detour
+   * is held back only when it has clearly more steep ground than the original stretch. */
+  function terrainOf(q) { if (!q.terrP) q.terrP = (async () => { try { const [d, o] = await Promise.all([slopeOf(q.detour), q.section && q.section.length > 1 ? slopeOf(q.section) : Promise.resolve(null)]);
+      return (q.terr = { L: d.L, steep: d.steep, max: d.max, orig: o ? o.steep : null, more: Math.max(0, d.steep - (o ? o.steep : 0)) }); } catch (e) { return (q.terr = null); } })(); return q.terrP; }
+  const tClass = (t) => (!t ? 'unk' : t.more >= 60 ? 'steep' : t.steep === 0 && t.max <= 8 ? 'flat' : t.orig !== null ? 'same' : 'slopes');
+  const terrChip = (q) => { const c = tClass(q.terr); return q.terr === undefined ? '' : `<span class="fx-terr t-${c}">⛰ ${T('t_' + c)}${c === 'steep' ? ' +' + km(q.terr.more) : ''}</span>`; };
+  const holdBack = (q) => tClass(q.terr) === 'steep';
+  function afterUse(p) { const n = p.sug.filter(holdBack).length; if (n) setTimeout(() => toast(T('heldBack').replace('{n}', n)), 400); }
+  function terrainRows(p, b) { const rows = b.querySelectorAll('.dts .dt'); if (!rows.length || rows.length !== p.sug.length) return;
+    rows.forEach((r, k) => { const q = p.sug[k], who = r.querySelector('.who'); if (!who || who.querySelector('.fx-terr')) return; if (q.terr !== undefined) who.insertAdjacentHTML('beforeend', terrChip(q)); });
+    const todo = p.sug.filter((q) => q.terr === undefined); if (todo.length) Promise.all(todo.map(terrainOf)).then(() => { if (A2.cur() === p && !S.trip) A2.card(); }); }
+  function steepNote(p, b, pen) { const n = p.sug.filter(holdBack).length; if (!n) return; const use = b.querySelector('[data-a=use]'), at = (pen && use && use.parentElement) || b.querySelector('.dts') || b.querySelector('.more'); if (at) at.insertAdjacentHTML('beforebegin', `<p class="fx-warnline">⛰ ${T(pen ? 'steepPen' : 'steepNote').replace('{n}', n)}</p>`); }
+
+  /* Satellite check of the 2011-13 map: for each mapped patch the original route crosses, is it still greener than the sand around it
+   * (latest two Feb-Apr seasons, Sentinel-2)? Asab area only, from the monthly run. A plant signal is likely plant cover, not proof. */
+  let PIDX = null, PATCH = null, PATCHP = null; const PBOX = [54.2, 22.82, 54.66, 23.58]; // Asab area covered by the monthly run
+  function loadPatches() { if (!PATCHP) PATCHP = fetch(MON.patches_file).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && Array.isArray(d.features)) PATCH = d; return PATCH; }).catch(() => null); return PATCHP; }
+  function patchIndex() { if (PIDX || !PATCH) return PIDX; PIDX = PATCH.features.map((f) => { const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates; let b = [180, 90, -180, -90]; polys.forEach((pl) => pl[0].forEach(([x, y]) => { b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; })); return { b, polys, p: f.properties }; }); return PIDX; }
+  const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  const inPoly = (x, y, pl) => inRing(x, y, pl[0]) && !pl.slice(1).some((h) => inRing(x, y, h));
+  function mapCheck(p) { const I = patchIndex(); if (!I) return null; const lines = p.parts.filter((q) => !q.road).map((q) => q.pts); if (!lines.length) return null; const hit = new Set();
+    lines.forEach((l) => { const u = X.utm(l), cum = G.cumulative(u), L = cum[cum.length - 1], n = Math.max(1, Math.floor(L / 25)); for (let i = 0; i <= n; i++) { const [x, y] = G.toLonLat(G.pointAt(u, cum, (L * i) / n)); I.forEach((e, k) => { if (!hit.has(k) && x >= e.b[0] && x <= e.b[2] && y >= e.b[1] && y <= e.b[3] && e.polys.some((pl) => inPoly(x, y, pl))) hit.add(k); }); } });
+    const H = [...hit].map((k) => I[k].p), min = Math.max(0.01, PATCH.contrast_min || 0); return { n: H.length, sig: H.filter((q) => q.c > min).length, dec: H.filter((q) => q.s === 'd').length, season: PATCH.season }; }
+  function mapCheckHtml(p) { if (!MON || !MON.patches_file) return ''; const lines = p.parts.filter((q) => !q.road).map((q) => q.pts); if (!lines.length) return ''; const bb = X.boxOf(lines, 0);
+    if (bb[2] < PBOX[0] || bb[0] > PBOX[2] || bb[3] < PBOX[1] || bb[1] > PBOX[3]) return '';
+    if (!PATCH) { loadPatches().then((d) => { if (d && A2.cur() === p && !S.trip) A2.card(); }); return ''; }
+    if (p.mc === undefined) p.mc = mapCheck(p); const m = p.mc; if (!m || !m.n) return '';
+    return `<div class="fx-mapcheck"><b>${T('mcT')}</b><p>${T(m.sig === m.n ? 'mcAll' : 'mcLine').replace('{n}', m.n).replace('{s}', m.sig).replace('{u}', m.n - m.sig)}${m.dec ? ' ' + T('mcDec').replace('{d}', m.dec) : ''}</p><p class="fx-fine">${T('mcNote')}</p></div>`; }
+
+  /* Leader's ground checklist for the accepted detours: kept per route on this phone; Start reminds, never blocks. */
+  const GC = ['gc1', 'gc2', 'gc3', 'gc4'];
+  function checklistHtml(p) { if (!p.acc || !p.acc.size) return ''; p.gc = p.gc || new Set(); const done = GC.filter((k) => p.gc.has(k)).length;
+    return `<div class="fx-gc"><div class="fx-gc-top"><b>${T('gcT')}</b><small>${done}/${GC.length}</small></div>${GC.map((k) => `<label class="fx-gci"><input type="checkbox" data-gc="${k}" ${p.gc.has(k) ? 'checked' : ''}><span>${T(k)}</span></label>`).join('')}<button class="pill fx-wide" data-a="gcLook">${T('gcLook')}</button></div>`; }
+  function checklistWire(p, b) { b.querySelectorAll('[data-gc]').forEach((e) => (e.onchange = (ev) => { ev.stopPropagation(); e.checked ? p.gc.add(e.dataset.gc) : p.gc.delete(e.dataset.gc); const sm = b.querySelector('.fx-gc-top small'); if (sm) sm.textContent = GC.filter((k) => p.gc.has(k)).length + '/' + GC.length; }));
+    const lk = b.querySelector('[data-a=gcLook]'); if (lk) lk.onclick = (ev) => { ev.stopPropagation(); const i = p.sug.findIndex((q) => p.acc.has(q.id)); if (i >= 0 && A2.look) A2.look(i); }; }
+  document.addEventListener('click', (e) => { const g = e.target.closest && e.target.closest('#go'); if (!g || S.trip) return; const p = A2.cur(); if (p && p.acc && p.acc.size && (!p.gc || p.gc.size < GC.length)) toast(T('gcRemind')); }, true);
 
   // ================================================================ 4. offline: keep the app, the plant maps and visited map tiles on the phone
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.ATHAR_ONEFILE) {
@@ -227,6 +272,6 @@
 
 
   const lb = $('langBtn'); if (lb) lb.addEventListener('click', () => setTimeout(badge, 0));
-  window.ATHAR_FX = { shareSheet, onReport, onCard, roleSheet, followSheet, langSheet, newReport, listReports, routeCode, decPart };
+  window.ATHAR_FX = { holdBack, afterUse, mapCheck, terrainOf, shareSheet, onReport, onCard, roleSheet, followSheet, langSheet, newReport, listReports, routeCode, decPart };
   addEventListener('hashchange', openShared); load(); openShared(); if (!navigator.onLine) document.body.classList.add('offline');
 })();

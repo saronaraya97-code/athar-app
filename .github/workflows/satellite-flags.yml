@@ -35,5 +35,5 @@ jobs:
         run: |
           git config user.name "athar-satellite-bot"
           git config user.email "athar-satellite-bot@users.noreply.github.com"
-          git add monitor_data.json
+          git add monitor_data.json monitor_patches.json
           if git diff --cached --quiet; then echo "No change"; else git commit -m "Update satellite flags ($(date -u +%Y-%m-%d))" && git push; fi

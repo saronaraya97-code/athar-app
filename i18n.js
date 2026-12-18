@@ -55,3 +55,27 @@ Object.assign(window.ATHAR_T.en, { roleT: 'How are you driving today?', roleS: '
 Object.assign(window.ATHAR_T.ar, { roleT: 'كيف تقود اليوم؟', roleS: 'يمكنك تغيير هذا في أي وقت.', lead: 'أنا القائد', leadS: 'أخطط للمسار لقافلتي أو لرحلتي وحدي.', follow: 'أنا أتبع القائد', followS: 'يشاركني أحد أفراد القافلة المسار.', leadGo: 'اكتب مكاناً، أو اضغط الصحراء لترسم أو تختار مساراً', followT: 'احصل على المسار من قائدك', followS2: 'يضغط القائد «شارك الطريق» على هاتفه، ثم استخدم إحدى هذه الطرق:', scanQr: 'امسح رمز QR', scanTip: 'وجّه كاميرا هاتفك إلى رمز QR لدى القائد، فيُفتح المسار في أثر.', pastePh: 'أو الصق الرابط هنا', openLink: 'فتح', openGpx: 'افتح ملف GPX', noCam: 'تعذّر تشغيل الكاميرا. استخدم تطبيق الكاميرا أو الصق الرابط.' });
 Object.assign(window.ATHAR_T.en, { hello: 'Welcome to Athar. I will guide you by voice while you drive.', noArVoice: 'This phone has no Arabic voice, so warnings are spoken in English. You can add an Arabic voice in the phone’s speech settings.' });
 Object.assign(window.ATHAR_T.ar, { hello: 'أهلاً بك في أثر. سأرشدك بالصوت أثناء القيادة.', noArVoice: 'لا يوجد صوت عربي على هذا الهاتف، لذلك تُنطق التنبيهات بالإنجليزية. يمكنك إضافة صوت عربي من إعدادات النطق في الهاتف.' });
+Object.assign(window.ATHAR_T.en, {
+  t_flat: 'no big slopes', t_same: 'no steeper than your route', t_slopes: 'some slopes', t_steep: 'steeper than your route:', t_unk: 'ground not checked',
+  heldBack: '{n} detours that are steeper than your route were not added. Look at them and accept them yourself only if they are passable.',
+  steepPen: '{n} of these detours have clearly more steep ground than the stretch of your route they replace (30 m elevation data). They will not be added automatically.',
+  steepNote: '{n} detours are steeper than your route. Accept them only after checking the terrain.',
+  mcT: 'Is the plant map still right here?',
+  mcLine: 'Satellite check: this route crosses {n} mapped plant areas. {s} are still greener than the sand around them, so plants are likely still there; {u} show no clear plant signal.',
+  mcDec: '{d} look less green than in 2019.',
+  mcNote: 'Sentinel-2, February to April of the last two years, compared with the ground around each area. It points to plant cover; it does not prove it.',
+  gcT: 'Before you drive the detours', gc1: 'I looked at each detour on the satellite map', gc2: 'No white or wet salt flats (sabkha) on the detours', gc3: 'No fences, farms, camps or private land on the detours', gc4: 'Recovery gear and a second car are with us', gcLook: 'Look at the detours on the map', gcRemind: 'Ground checklist not complete: check the detours before driving them.',
+});
+Object.assign(window.ATHAR_T.ar, {
+  t_flat: 'لا منحدرات كبيرة', t_same: 'ليس أشد انحداراً من طريقك', t_slopes: 'بعض المنحدرات', t_steep: 'أشد انحداراً من طريقك:', t_unk: 'لم تُفحص الأرض',
+  heldBack: 'لم تُضف {n} من التحويلات الأشد انحداراً من طريقك. انظر إليها واقبلها بنفسك فقط إن كانت سالكة.',
+  steepPen: '{n} من هذه التحويلات فيها منحدرات أكثر بوضوح من الجزء الذي تستبدله من طريقك (بيانات ارتفاع بدقة 30 م). لن تُضاف تلقائياً.',
+  steepNote: '{n} من التحويلات أشد انحداراً من طريقك. اقبلها فقط بعد فحص الأرض.',
+  mcT: 'هل خريطة النباتات ما زالت صحيحة هنا؟',
+  mcLine: 'فحص بالأقمار الصناعية: يعبر هذا الطريق {n} من مناطق النباتات المرسومة. {s} منها ما زالت أكثر اخضراراً من الرمال حولها، فالنباتات على الأرجح ما زالت موجودة؛ و{u} لا تظهر إشارة نباتية واضحة.',
+  mcDec: '{d} تبدو أقل اخضراراً مما كانت عليه في 2019.',
+  mcNote: 'Sentinel-2، من فبراير إلى أبريل في آخر عامين، مقارنةً بالأرض المحيطة بكل منطقة. يشير إلى غطاء نباتي ولا يثبته.',
+  gcT: 'قبل قيادة التحويلات', gc1: 'نظرت إلى كل تحويلة على خريطة القمر الصناعي', gc2: 'لا سبخات بيضاء أو رطبة على التحويلات', gc3: 'لا أسوار أو مزارع أو مخيمات أو أراضٍ خاصة على التحويلات', gc4: 'معنا معدات السحب وسيارة ثانية', gcLook: 'انظر إلى التحويلات على الخريطة', gcRemind: 'قائمة فحص الأرض غير مكتملة: افحص التحويلات قبل قيادتها.',
+});
+Object.assign(window.ATHAR_T.en, { mcAll: 'Satellite check: this route crosses {n} mapped plant areas, and all of them are still greener than the sand around them, so plants are likely still there.' });
+Object.assign(window.ATHAR_T.ar, { mcAll: 'فحص بالأقمار الصناعية: يعبر هذا الطريق {n} من مناطق النباتات المرسومة، وكلها ما زالت أكثر اخضراراً من الرمال حولها، فالنباتات على الأرجح ما زالت موجودة.' });

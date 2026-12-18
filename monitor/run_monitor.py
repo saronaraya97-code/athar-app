@@ -28,12 +28,13 @@ import ee
 PROJECT = os.environ.get('EE_PROJECT', '').strip()
 HAB_ASSET = os.environ.get('HAB_ASSET') or f'projects/{PROJECT}/assets/habitat_asab'
 OUT = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'monitor_data.json')
+OUT_PATCHES = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'monitor_patches.json')  # loaded by the app only when a route needs it
 
 FIRST = 2019            # first year of the vegetation trend
 MONTHS = (2, 4)         # February to April each year
 SD_FLAG = 1.5           # vegetation flag: trend this many standard deviations from the typical patch
 RING_M = 250            # 'is it still greener than the sand around it': compare with non-habitat ground within this distance
-CONTRAST = 0.005        # NDVI above the surrounding sand that counts as a plant signal (sparse shrubs give small differences)
+CONTRAST = 0.01         # NDVI above the surrounding sand that counts as a plant signal (sparse shrubs give small differences)
 EDGE = 0.012            # track edges: strength threshold
 MIN_PIXELS = 8          # track edges: at least ~80 m long
 MAX_SLOPE = 12          # track edges: ignore steeper ground (dune faces)
@@ -227,12 +228,16 @@ def main():
                  'properties': {'status': f['properties']['status'], 'early': round(f['properties']['ndvi_early'], 3),
                                 'late': round(f['properties']['ndvi_late'], 3), 'slope': round(f['properties']['slope'], 5),
                                 'years': f'{FIRST}-{last}', 'sub': f['properties'].get('SUBTYPE')}} for f in veg],
-        'patches': {'ring_m': RING_M, 'contrast_min': CONTRAST, 'season': f'{last - 1}-{last}, months {MONTHS[0]}-{MONTHS[1]}',
-                    'features': [{'type': 'Feature', 'geometry': {'type': f['geometry']['type'], 'coordinates': rnd(f['geometry']['coordinates'], 5)},
-                                  'properties': {'s': {'decline': 'd', 'recovery': 'r'}.get(f['properties']['status'], 's'), 'c': round(f['properties']['contrast'], 4)}} for f in every]},
         'tracks': [{'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': rnd(f['geometry']['coordinates'])},
                     'properties': {'len': f['properties']['count'] * 10, 'before': '/'.join(before), 'after': '/'.join(after)}} for f in trk],
     }
+    data['patches_file'] = os.path.basename(OUT_PATCHES)
+    patches = {'ring_m': RING_M, 'contrast_min': CONTRAST, 'season': f'{last - 1}-{last}, months {MONTHS[0]}-{MONTHS[1]}',
+                    'features': [{'type': 'Feature', 'geometry': {'type': f['geometry']['type'], 'coordinates': rnd(f['geometry']['coordinates'], 4)},
+                                  'properties': {'s': {'decline': 'd', 'recovery': 'r'}.get(f['properties']['status'], 's'), 'c': round(f['properties']['contrast'], 4)}} for f in every]}
+    with open(OUT_PATCHES + '.tmp', 'w', encoding='utf-8') as fh:
+        json.dump(patches, fh, ensure_ascii=False, separators=(',', ':'))
+    os.replace(OUT_PATCHES + '.tmp', OUT_PATCHES)
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
