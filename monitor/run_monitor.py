@@ -89,8 +89,19 @@ def vegetation(hab, region, last):
     trend = years.select(['year', 'ndvi']).reduce(ee.Reducer.linearFit()).select('scale').rename('slope')
     early = years.filter(ee.Filter.inList('year', [FIRST, FIRST + 1])).select('ndvi').mean().rename('ndvi_early')
     late = years.filter(ee.Filter.inList('year', [last - 1, last])).select('ndvi').mean().rename('ndvi_late')
-    stats = (trend.addBands(early).addBands(late)
-             .reduceRegions(collection=hab, reducer=ee.Reducer.mean(), scale=10, tileScale=4)
+    # Plant signal now: NDVI of the patch (latest two seasons) minus the NDVI of non-habitat ground within RING_M around it.
+    # Done as one image band so everything is measured in a single pass: a patch still greener than the sand next to it
+    # most likely still has plant cover, which checks the 2011-13 map.
+    nonhab = ee.Image(0).paint(hab, 1).eq(0)
+    # sum and count of clear non-habitat pixels around each pixel, at 30 m so the neighbourhood stays small and fast
+    valid = nonhab.And(late.mask().gt(0)).unmask(0)
+    k = ee.Kernel.circle(radius=RING_M, units='meters')
+    ssum = late.unmask(0).multiply(valid).reduceNeighborhood(ee.Reducer.sum(), k).reproject(crs='EPSG:32640', scale=30)
+    scnt = valid.reduceNeighborhood(ee.Reducer.sum(), k).reproject(crs='EPSG:32640', scale=30)
+    sand = ssum.divide(scnt).updateMask(scnt.gt(0))
+    contrast_img = late.subtract(sand).rename('contrast')
+    stats = (trend.addBands(early).addBands(late).addBands(contrast_img)
+             .reduceRegions(collection=hab, reducer=ee.Reducer.mean(), scale=10, tileScale=8)
              .filter(ee.Filter.notNull(['slope', 'ndvi_early', 'ndvi_late'])))
     med = ee.Number(stats.aggregate_array('slope').reduce(ee.Reducer.median()))
     sd = ee.Number(stats.aggregate_array('slope').reduce(ee.Reducer.stdDev()))
@@ -101,29 +112,15 @@ def vegetation(hab, region, last):
                                   ee.Algorithms.If(rel.gt(sd.multiply(SD_FLAG)), 'recovery', 'stable'))
         return f.set({'rel_slope': rel, 'status': status})
 
-    # Plant signal now: each patch's NDVI (latest two seasons) minus the NDVI of the non-habitat ground around it.
-    # A patch that is still greener than the sand next to it most likely still has plant cover; this checks the 2011-13 map.
-    nonhab = ee.Image(0).paint(hab, 1).eq(0)
-    bg = (late.updateMask(nonhab).rename('bg')
-          .reduceRegions(collection=hab.map(lambda f: f.setGeometry(f.geometry().buffer(RING_M))),
-                         reducer=ee.Reducer.mean(), scale=10, tileScale=4)
-          .filter(ee.Filter.notNull(['mean'])))
-    bg_d = ee.Dictionary.fromLists(bg.aggregate_array('HID').map(lambda x: ee.Number(x).format('%d')), bg.aggregate_array('mean'))
-
-    def contrast(f):
-        key = ee.Number(f.get('HID')).format('%d')
-        c = ee.Algorithms.If(bg_d.contains(key), ee.Number(f.get('ndvi_late')).subtract(ee.Number(bg_d.get(key))), None)
-        return f.set({'contrast': c})
-
-    out = stats.map(label).map(contrast)
-    counts = out.aggregate_histogram('status').getInfo()
-    flagged = (out.filter(ee.Filter.inList('status', ['decline', 'recovery']))
-               .map(lambda f: f.simplify(5))
-               .select(['status', 'ndvi_early', 'ndvi_late', 'slope', 'SUBTYPE'])
-               .getInfo())
-    every = (out.filter(ee.Filter.notNull(['contrast'])).map(lambda f: f.simplify(15))
-             .select(['status', 'contrast', 'ndvi_late']).getInfo())
-    return counts, flagged['features'], every['features']
+    # one request for everything; flagged patches and counts are taken from it here
+    every = (stats.map(label).map(lambda f: f.simplify(15))
+             .select(['status', 'contrast', 'ndvi_early', 'ndvi_late', 'slope', 'SUBTYPE'])
+             .getInfo())['features']
+    counts = {}
+    for f in every:
+        counts[f['properties']['status']] = counts.get(f['properties']['status'], 0) + 1
+    flagged = [f for f in every if f['properties']['status'] in ('decline', 'recovery')]
+    return counts, flagged, [f for f in every if f['properties'].get('contrast') is not None]
 
 
 def tracks_tile(hab, tile, before, after):
