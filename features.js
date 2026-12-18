@@ -172,8 +172,52 @@
   fetch('monitor_data.json').then((r) => (r.ok ? r.json() : null)).then((d) => { if (!d || !Array.isArray(d.veg) || !Array.isArray(d.tracks)) return; MON = d;
     const o = document.createElement('button'); o.id = 'cMon'; o.className = 'orb glass'; o.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14l6-6 4 4-6 6zM14 8l3-3 3 3-3 3M8 20a6 6 0 0 1-4-4" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>'; o.setAttribute('aria-label', T('m_layer')); $('ctl').insertBefore(o, orb); o.onclick = () => { const on = !store.get('mon', true); monShow(on); toast(T(on ? 'm_on' : 'm_off')); }; A2.readyP.then(() => { monLayers(); monShow(store.get('mon', true)); }); }).catch(() => {});
 
-  // ================================================================ wiring
+  // ================================================================ 6. lead or follow: asked after the falcon intro
+  /* Leading: plan the route (for a convoy or alone). Following: get the leader's route by QR code, link or GPX file.
+   * Asked on each launch, with the last answer marked; skipped when the app was opened from a shared route link. */
+  let sharedOnLoad = /^#r=/.test(location.hash);
+  const SVR = { lead: '<path d="M12 2.500l5.500 9.500h-11z" fill="currentColor"/><circle cx="12" cy="16" r="1.800" fill="currentColor"/><circle cx="12" cy="21" r="1.800" fill="currentColor" opacity=".55"/>',
+    follow: '<circle cx="6" cy="17" r="2.500" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="18" cy="7" r="2.500" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M8.500 17H14a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-dasharray="2.500 2.500"/>' };
+  const ic2 = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${SVR[k]}</svg>`;
+  function roleSheet() { const last = store.get('role', '');
+    openSheet(`<h3>${T('roleT')}</h3><p class="fx-sub">${T('roleS')}</p><div class="fx-roles">
+      <button class="fx-role${last === 'lead' ? ' last' : ''}" data-r="lead">${ic2('lead')}<span><b>${T('lead')}</b><small>${T('leadS')}</small></span></button>
+      <button class="fx-role${last === 'follow' ? ' last' : ''}" data-r="follow">${ic2('follow')}<span><b>${T('follow')}</b><small>${T('followS')}</small></span></button></div>`, (b) => {
+      b.querySelectorAll('[data-r]').forEach((e) => (e.onclick = () => setRole(e.dataset.r))); }); }
+  const rb = document.createElement('button'); rb.id = 'roleBtn'; rb.className = 'txt'; const lbx = $('langBtn'); if (lbx) lbx.parentNode.insertBefore(rb, lbx);
+  function roleBtn() { const r = store.get('role', ''); rb.hidden = !r; if (r) { rb.innerHTML = ic2(r); rb.setAttribute('aria-label', T('roleT') + ' ' + T(r)); rb.title = T(r); } }
+  rb.onclick = roleSheet;
+  function setRole(r) { store.set('role', r); document.body.classList.toggle('role-follow', r === 'follow'); document.body.classList.toggle('role-lead', r === 'lead'); roleBtn(); if (r === 'follow') followSheet(); else { closeSheet(); toast(T('leadGo')); } }
+  function takeLink(text) { const m = String(text || '').match(/#r=([A-Za-z0-9_.-]+)/); if (!m) return toast(T('badLink')), false; closeSheet(); location.hash = 'r=' + m[1]; return true; }
+  function followSheet() {
+    const cam = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    openSheet(`<h3>${T('followT')}</h3><p class="fx-sub">${T('followS2')}</p>
+      ${cam ? `<button class="pill p fx-wide" data-a="scan">${ic('qr')}${T('scanQr')}</button><div class="fx-cam-box" hidden></div>` : `<p class="fx-tip">${ic('qr')}<span>${T('scanTip')}</span></p>`}
+      <div class="fx-paste"><input type="url" inputmode="url" placeholder="${esc(T('pastePh'))}" aria-label="${esc(T('pastePh'))}"><button class="pill" data-a="open">${T('openLink')}</button></div>
+      <div class="fx-row"><button class="pill" data-a="gpx">${ic('file')}${T('openGpx')}</button><button class="pill" data-a="lead">${ic2('lead')}${T('lead')}</button></div>`, (b) => {
+      const inp = b.querySelector('.fx-paste input');
+      b.querySelector('[data-a=open]').onclick = () => takeLink(inp.value);
+      inp.onkeydown = (e) => { if (e.key === 'Enter') takeLink(inp.value); };
+      b.querySelector('[data-a=gpx]').onclick = () => { closeSheet(); const fi = $('file'); if (fi) fi.click(); };
+      b.querySelector('[data-a=lead]').onclick = () => setRole('lead');
+      const sc = b.querySelector('[data-a=scan]'); if (sc) sc.onclick = () => scan(b.querySelector('.fx-cam-box'), sc);
+    });
+  }
+  async function scan(box, btn) {
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch (e) { return toast(T('noCam')); }
+    const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = st; box.innerHTML = ''; box.appendChild(v); box.hidden = false; btn.hidden = true;
+    let on = true; const stop = () => { on = false; st.getTracks().forEach((t) => t.stop()); }; onClose = stop;
+    try { await v.play(); } catch (e) {}
+    const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+    (async function loop() { if (!on) return; try { const r = await det.detect(v); if (r.length && /#r=/.test(r[0].rawValue)) { stop(); onClose = null; if (navigator.vibrate) navigator.vibrate(30); takeLink(r[0].rawValue); return; } } catch (e) {} setTimeout(loop, 250); })();
+  }
+  addEventListener('hashchange', () => { if (/^#r=/.test(location.hash)) { store.set('role', 'follow'); document.body.classList.add('role-follow'); document.body.classList.remove('role-lead'); roleBtn(); } });
+  function afterIntro(fn) { if (!$('intro')) return fn(); const o = new MutationObserver(() => { if (!$('intro')) { o.disconnect(); fn(); } }); o.observe(document.body, { childList: true, subtree: true }); }
+  { const r0 = store.get('role', ''); if (r0) document.body.classList.add('role-' + r0); } roleBtn(); if (lbx) lbx.addEventListener('click', () => setTimeout(roleBtn, 0));
+  if (new URLSearchParams(location.search).get('role') !== '0') afterIntro(() => A2.readyP.then(() => setTimeout(() => { if (sharedOnLoad) { store.set('role', 'follow'); document.body.classList.add('role-follow'); roleBtn(); return; } if (!S.trip && sh.hidden) roleSheet(); }, 350)));
+
+
   const lb = $('langBtn'); if (lb) lb.addEventListener('click', () => setTimeout(badge, 0));
-  window.ATHAR_FX = { shareSheet, onReport, onCard, newReport, listReports, routeCode, decPart };
+  window.ATHAR_FX = { shareSheet, onReport, onCard, roleSheet, followSheet, newReport, listReports, routeCode, decPart };
   addEventListener('hashchange', openShared); load(); openShared(); if (!navigator.onLine) document.body.classList.add('offline');
 })();
