@@ -38,6 +38,9 @@ MAX_SLOPE = 12          # track edges: ignore steeper ground (dune faces)
 MAX_POINTS = 600        # keep the longest track flags only, so the app file stays small
 TILE_DEG = 0.1          # track search runs in tiles of about 10 x 11 km, so no request hits the time limit
 MAX_IMAGES = 12         # clearest images per season used for the track search
+# Track search is off by default: checked on 18 Dec 2026 against 2026 Airbus imagery, the flags followed dune ripples
+# and sabkha texture, not vehicle tracks. 10 m images are too coarse here. Set TRACKS=1 to run it anyway (for research).
+TRACKS = os.environ.get('TRACKS') == '1'
 
 
 def init():
@@ -176,6 +179,8 @@ def main():
     counts, veg = vegetation(hab, region, last)
     print('Patches by status:', counts)
     try:
+        if not TRACKS:
+            raise RuntimeError('track search is off (TRACKS=1 to run it)')
         trk, done, total = tracks(hab, before, after)
     except Exception as e:  # keep the vegetation results even if the track search fails as a whole
         print('Track search failed:', str(e)[:200])
@@ -184,6 +189,7 @@ def main():
 
     data = {
         'made': today.isoformat(), 'veg_years': f'{FIRST}-{last}', 'track_seasons': [list(before), list(after)], 'track_tiles': [done, total], 'counts': counts,
+        **({} if TRACKS else {'track_note': 'Track search turned off: checked against 2026 imagery, 10 m images pick up dune ripples, not tracks.'}),
         'veg': [{'type': 'Feature', 'geometry': {'type': f['geometry']['type'], 'coordinates': rnd(f['geometry']['coordinates'])},
                  'properties': {'status': f['properties']['status'], 'early': round(f['properties']['ndvi_early'], 3),
                                 'late': round(f['properties']['ndvi_late'], 3), 'slope': round(f['properties']['slope'], 5),

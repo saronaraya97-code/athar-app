@@ -129,8 +129,19 @@
     if (real && !tr.counted) { tr.counted = true; tot = { trips: tot.trips + 1, km: tot.km + s.distance / 1000, saved: tot.saved + saved / 1000, onPlants: tot.onPlants + bad }; store.set('impact', tot); }
     const h = `${pct != null ? `<div class="fx-adh"><div><b>${T('stayed')}</b><small>${T('stayedS')}</small></div><span class="${pct >= 90 ? 'g' : pct >= 70 ? 'a' : 'r'}">${pct}%</span></div><div class="fx-bar"><i style="width:${pct}%"></i></div>` : ''}
       ${tot.trips ? `<div class="fx-tot"><h3>${T('allTrips')}</h3><div class="big"><div><b>${tot.trips}</b><small>${T('trips')}</small></div><div><b>${km(tot.km * 1000)}</b><small>${T('driven')}</small></div><div><b class="g">${km(tot.saved * 1000)}</b><small>${T('protectedKm')}</small></div></div>${real ? '' : `<p class="fx-fine">${T('notCounted')}</p>`}</div>` : real ? '' : `<p class="fx-fine">${T('notCounted')}</p>`}`;
-    const two = box.querySelector('.two'); if (two) two.insertAdjacentHTML('beforebegin', h); else box.insertAdjacentHTML('beforeend', h);
+    const cv = saved > 1 ? `<p class="fx-fine"><b>${T('convoy')}:</b> ${vkm(saved, store.get('cars', 10))} ${T('avoidedTrip')} (${store.get('cars', 10)} ${T('cars')})</p>` : '';
+    const two = box.querySelector('.two'); if (two) two.insertAdjacentHTML('beforebegin', h + cv); else box.insertAdjacentHTML('beforeend', h + cv);
   }
+
+  // ================================================================ 3b. convoy impact: one leader's route is driven by every car behind
+  /* (km on plants without Athar - km on plants with Athar) x cars. Assumes every car follows the same line: an exposure
+   * estimate, not measured damage. The number of cars is remembered on the phone. */
+  const vnum = (m, n) => { const v = (m / 1000) * n; return v >= 100 ? String(Math.round(v)) : v >= 10 ? v.toFixed(1) : v.toFixed(2); }, vkm = (m, n) => vnum(m, n) + ' ' + T('vkm');
+  function convoyHtml(before, after) { const n = store.get('cars', 10);
+    return `<div class="fx-convoy" data-b="${before}" data-a="${after}"><div class="fx-cv-top"><b>${T('convoy')}</b><span class="fx-step"><button data-d="-1" aria-label="${T('fewer')}">−</button><output>${n}</output><button data-d="1" aria-label="${T('more')}">+</button></span><small>${T('cars')}</small></div>
+      <p class="fx-unit">${T('vkmLong')}</p><div class="big"><div><b class="r">${vnum(before, n)}</b><small>${T('withoutA')}</small></div><div><b class="g">${vnum(after, n)}</b><small>${T('withA')}</small></div>${before - after > 1 ? `<div><b class="g">${vnum(before - after, n)}</b><small>${T('avoided')}</small></div>` : ''}</div><p class="fx-fine">${T('convoyNote')}</p></div>`; }
+  function convoyWire(root) { const e = root.querySelector('.fx-convoy'); if (!e) return; e.querySelectorAll('[data-d]').forEach((btn) => (btn.onclick = (ev) => { ev.stopPropagation(); const n = Math.max(1, Math.min(99, store.get('cars', 10) + +btn.dataset.d)); store.set('cars', n); const neu = document.createElement('div'); neu.innerHTML = convoyHtml(+e.dataset.b, +e.dataset.a); e.replaceWith(neu.firstElementChild); convoyWire(root); })); }
+  function onCard(p, b, pen) { if (!p || p.offIn < 1) return; const after = pen ? p.after.ins : p.acc.size ? A2.revised(p, p.acc).ins : p.offIn, sh_ = b.querySelector('[data-a=share]'), row = sh_ && sh_.closest('.two'); if (!row) return; row.insertAdjacentHTML('beforebegin', convoyHtml(p.offIn, Math.max(0, after))); convoyWire(b); }
 
   // ================================================================ 4. offline: keep the app, the plant maps and visited map tiles on the phone
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.ATHAR_ONEFILE) {
@@ -144,7 +155,7 @@
    * to check on the ground, never confirmed damage, and the sheet says so. */
   let MON = null;
   function monLayers() { if (!MON || map.getSource('fxveg')) return; try {
-    map.addSource('fxveg', { type: 'geojson', data: { type: 'FeatureCollection', features: MON.veg } }); map.addSource('fxtrk', { type: 'geojson', data: { type: 'FeatureCollection', features: MON.tracks.map((f, i) => Object.assign({}, f, { id: i })) } });
+    map.addSource('fxveg', { type: 'geojson', data: { type: 'FeatureCollection', features: MON.veg } }); map.addSource('fxtrk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); // track flags are not shown: checked against 2026 imagery, 10 m images pick up dune ripples, not tracks
     const vis = store.get('mon', true) ? 'visible' : 'none', col = ['match', ['get', 'status'], 'decline', '#d1273f', '#1769ff'];
     map.addLayer({ id: 'fxveg', type: 'line', source: 'fxveg', layout: { visibility: vis }, paint: { 'line-color': col, 'line-width': 2.500, 'line-dasharray': [2, 1.200] } });
     map.addLayer({ id: 'fxvegF', type: 'fill', source: 'fxveg', layout: { visibility: vis }, paint: { 'fill-color': col, 'fill-opacity': 0.1 } });
@@ -163,6 +174,6 @@
 
   // ================================================================ wiring
   const lb = $('langBtn'); if (lb) lb.addEventListener('click', () => setTimeout(badge, 0));
-  window.ATHAR_FX = { shareSheet, onReport, newReport, listReports, routeCode, decPart };
+  window.ATHAR_FX = { shareSheet, onReport, onCard, newReport, listReports, routeCode, decPart };
   addEventListener('hashchange', openShared); load(); openShared(); if (!navigator.onLine) document.body.classList.add('offline');
 })();

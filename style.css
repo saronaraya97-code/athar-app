@@ -160,3 +160,11 @@ body.intro-on #search,body.intro-on #ctl{opacity:0;transform:translateY(-14px)}b
 .fx-tot h3{font-size:15px;margin:0 0 6px;color:var(--mut)}
 body.offline #brand::after{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-inline-start:6px;vertical-align:middle}
 .fx-sheet{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+.fx-convoy{margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
+.fx-cv-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.fx-cv-top b{font-size:16px}
+.fx-cv-top small{color:var(--mut)}
+.fx-step{display:flex;align-items:center;gap:4px;margin-inline-start:auto;background:var(--fill);border-radius:22px;padding:3px}
+.fx-step button{width:40px;height:40px;border-radius:50%;background:var(--solid);font-size:22px;font-weight:700;line-height:1}
+.fx-step output{min-width:30px;text-align:center;font-weight:800;font-size:17px}
+.fx-unit{margin:0 2px 6px;color:var(--mut);font-size:13px}
