@@ -17,7 +17,7 @@ For a convoy of 10 cars following the same line, that is about 63 vehicle-km kep
 
 ## Try it
 
-1. Open the live app. After the falcon intro, choose **I’m leading** (plan the route) or **I’m following** (get the leader’s route by QR code, link or GPX). As a leader, tap **Desert**, then pick a route under **Trails**, or tap **Draw** and draw one with one finger.
+1. Open the live app. After the falcon intro, choose **English** or **العربية** (first visit only), then **I’m leading** (plan the route) or **I’m following** (get the leader’s route by QR code, link or GPX). As a leader, tap **Desert**, then pick a route under **Trails**, or tap **Draw** and draw one with one finger.
 2. Athar shows where the route crosses protected plants (green hatched areas labelled "Protected plants") and suggests detours. Accept or reject each one.
 3. Scroll the route card: the **Convoy** section multiplies the result by the number of cars.
 4. Tap **Share route**: other cars scan the QR code and get the same route and warnings.

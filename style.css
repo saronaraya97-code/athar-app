@@ -186,3 +186,8 @@ body.offline #brand::after{content:'';display:inline-block;width:8px;height:8px;
 #roleBtn[hidden]{display:none}
 #roleBtn svg{width:22px;height:22px}
 #roleBtn:not([hidden])+#langBtn{margin-inline-start:0}
+.fx-bi{flex-direction:column;align-items:flex-start;gap:2px}
+.fx-bi span{font-size:20px}
+.fx-langs{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.fx-lang{min-height:64px;border-radius:20px;background:var(--fill);font-size:22px;font-weight:750;border:2px solid transparent}
+.fx-lang:focus-visible,.fx-lang:hover{border-color:var(--line)}

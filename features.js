@@ -214,10 +214,19 @@
   addEventListener('hashchange', () => { if (/^#r=/.test(location.hash)) { store.set('role', 'follow'); document.body.classList.add('role-follow'); document.body.classList.remove('role-lead'); roleBtn(); } });
   function afterIntro(fn) { if (!$('intro')) return fn(); const o = new MutationObserver(() => { if (!$('intro')) { o.disconnect(); fn(); } }); o.observe(document.body, { childList: true, subtree: true }); }
   { const r0 = store.get('role', ''); if (r0) document.body.classList.add('role-' + r0); } roleBtn(); if (lbx) lbx.addEventListener('click', () => setTimeout(roleBtn, 0));
-  if (new URLSearchParams(location.search).get('role') !== '0') afterIntro(() => A2.readyP.then(() => setTimeout(() => { if (sharedOnLoad) { store.set('role', 'follow'); document.body.classList.add('role-follow'); roleBtn(); return; } if (!S.trip && sh.hidden) roleSheet(); }, 350)));
+  /* Language first (only until it has been chosen once; the language button changes it later), then lead or follow.
+   * The tap on a language also plays a short greeting: it checks the voice and unlocks speech on iPhones. */
+  function langSheet(next) {
+    openSheet(`<h3 class="fx-bi">Choose your language<span dir="rtl">اختر لغتك</span></h3><div class="fx-langs"><button class="fx-lang" data-l="en" lang="en">English</button><button class="fx-lang" data-l="ar" lang="ar" dir="rtl">العربية</button></div>`, (b) => {
+      b.querySelectorAll('[data-l]').forEach((e) => (e.onclick = () => { const l = e.dataset.l; if (S.lang !== l) $('langBtn').click(); store.set('lang', l); store.set('langAsked', true); roleBtn(); badge();
+        try { A2.say(() => T('hello')); } catch (err) {} closeSheet(); setTimeout(next, 250); })); }); }
+  function firstScreens() {
+    const role = () => { if (sharedOnLoad) { store.set('role', 'follow'); document.body.classList.add('role-follow'); roleBtn(); return; } if (!S.trip && sh.hidden) roleSheet(); };
+    if (!store.get('langAsked', false)) langSheet(role); else role(); }
+  if (new URLSearchParams(location.search).get('role') !== '0') afterIntro(() => A2.readyP.then(() => setTimeout(firstScreens, 350)));
 
 
   const lb = $('langBtn'); if (lb) lb.addEventListener('click', () => setTimeout(badge, 0));
-  window.ATHAR_FX = { shareSheet, onReport, onCard, roleSheet, followSheet, newReport, listReports, routeCode, decPart };
+  window.ATHAR_FX = { shareSheet, onReport, onCard, roleSheet, followSheet, langSheet, newReport, listReports, routeCode, decPart };
   addEventListener('hashchange', openShared); load(); openShared(); if (!navigator.onLine) document.body.classList.add('offline');
 })();
