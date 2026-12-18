@@ -41,7 +41,7 @@ Four people outside the team tested the live app on 15 Dec 2026 (2 students, 1 d
 | What testers told us | What we changed after Milestone 3 |
 |---|---|
 | Drawing routes is hard (2 of 4) | One-finger drawing, a list of official DCT trails, "type a place" routing on real roads, and GPX/KML upload |
-| Colours alone are confusing (1 mixed up red and blue) | Text labels on the map ("Protected plants", "No entry"), hatched patterns, green only means fine |
+| Colours alone are confusing (1 mixed up red and blue) | Text labels on the map ("Protected plants", "No entry") and hatched patterns, so the map does not rely on colour alone |
 | Comparing the original and suggested route is unclear | Each detour listed with before → after metres, chosen one by one; the route card shows the result in plain numbers |
 | Make it suit inexperienced users and people of determination | Spoken warnings, Arabic language and voice, language choice on first use, large buttons, a simple "I'm leading / I'm following" start |
 | A drawn line passes straight through a road (driver) | Routes cross major roads at a roundabout or junction, as a car would |
