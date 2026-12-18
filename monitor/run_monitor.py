@@ -1,0 +1,164 @@
+"""Athar satellite flags (features 9 and 10), run automatically.
+
+Does the same work as vegetation_change.js and track_change.js (Earth Engine Code Editor), then writes the
+results straight into monitor_data.json next to index.html, so the app shows the latest flags.
+
+Runs from the GitHub workflow .github/workflows/satellite-flags.yml, or by hand:
+    pip install earthengine-api
+    set EE_PROJECT=analog-period-474910-r4
+    python monitor/run_monitor.py          (opens a browser sign-in the first time)
+
+Settings come from environment variables:
+    EE_PROJECT  Google Cloud project registered for Earth Engine (required)
+    EE_KEY      service-account key (JSON text); if missing, your own sign-in is used
+    HAB_ASSET   habitat table asset (default: projects/<EE_PROJECT>/assets/habitat_asab)
+    OUT         output file (default: monitor_data.json in the app folder)
+
+Every flag is a place to check on the ground, never confirmed damage.
+If anything fails, the old monitor_data.json is left as it was.
+"""
+import datetime as dt
+import json
+import os
+import sys
+
+import ee
+
+PROJECT = os.environ.get('EE_PROJECT', '').strip()
+HAB_ASSET = os.environ.get('HAB_ASSET') or f'projects/{PROJECT}/assets/habitat_asab'
+OUT = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'monitor_data.json')
+
+FIRST = 2019            # first year of the vegetation trend
+MONTHS = (2, 4)         # February to April each year
+SD_FLAG = 1.5           # vegetation flag: trend this many standard deviations from the typical patch
+EDGE = 0.012            # track edges: strength threshold
+MIN_PIXELS = 8          # track edges: at least ~80 m long
+MAX_SLOPE = 12          # track edges: ignore steeper ground (dune faces)
+MAX_POINTS = 600        # keep the longest track flags only, so the app file stays small
+
+
+def init():
+    if not PROJECT:
+        sys.exit('Set EE_PROJECT to your Earth Engine Cloud project ID.')
+    key = os.environ.get('EE_KEY')
+    if key:
+        email = json.loads(key)['client_email']
+        ee.Initialize(ee.ServiceAccountCredentials(email, key_data=key), project=PROJECT)
+    else:
+        ee.Authenticate()
+        ee.Initialize(project=PROJECT)
+
+
+def seasons(today):
+    # latest year whose February-April has ended (from May), and latest October-March that has ended (from April)
+    last = today.year if today.month >= 5 else today.year - 1
+    y = today.year if today.month >= 4 else today.year - 1
+    return last, ('2019-10-01', '2020-03-31'), (f'{y - 1}-10-01', f'{y}-03-31')
+
+
+def s2(region):
+    return ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED').filterBounds(region)
+
+
+def clear(img):
+    scl = img.select('SCL')
+    return scl.eq(4).Or(scl.eq(5)).Or(scl.eq(7))
+
+
+def vegetation(hab, region, last):
+    def year_image(y):
+        y = ee.Number(y)
+        ndvi = (s2(region)
+                .filter(ee.Filter.calendarRange(y, y, 'year'))
+                .filter(ee.Filter.calendarRange(MONTHS[0], MONTHS[1], 'month'))
+                .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 30))
+                .map(lambda img: img.normalizedDifference(['B8', 'B4']).rename('ndvi').updateMask(clear(img)))
+                .median())
+        return ee.Image.constant(y).float().rename('year').addBands(ndvi).set('year', y)
+
+    years = ee.ImageCollection.fromImages(ee.List.sequence(FIRST, last).map(year_image))
+    trend = years.select(['year', 'ndvi']).reduce(ee.Reducer.linearFit()).select('scale').rename('slope')
+    early = years.filter(ee.Filter.inList('year', [FIRST, FIRST + 1])).select('ndvi').mean().rename('ndvi_early')
+    late = years.filter(ee.Filter.inList('year', [last - 1, last])).select('ndvi').mean().rename('ndvi_late')
+    stats = (trend.addBands(early).addBands(late)
+             .reduceRegions(collection=hab, reducer=ee.Reducer.mean(), scale=10, tileScale=4)
+             .filter(ee.Filter.notNull(['slope', 'ndvi_early', 'ndvi_late'])))
+    med = ee.Number(stats.aggregate_array('slope').reduce(ee.Reducer.median()))
+    sd = ee.Number(stats.aggregate_array('slope').reduce(ee.Reducer.stdDev()))
+
+    def label(f):
+        rel = ee.Number(f.get('slope')).subtract(med)
+        status = ee.Algorithms.If(rel.lt(sd.multiply(-SD_FLAG)), 'decline',
+                                  ee.Algorithms.If(rel.gt(sd.multiply(SD_FLAG)), 'recovery', 'stable'))
+        return f.set({'rel_slope': rel, 'status': status})
+
+    out = stats.map(label)
+    counts = out.aggregate_histogram('status').getInfo()
+    flagged = (out.filter(ee.Filter.inList('status', ['decline', 'recovery']))
+               .map(lambda f: f.simplify(5))
+               .select(['status', 'ndvi_early', 'ndvi_late', 'slope', 'SUBTYPE'])
+               .getInfo())
+    return counts, flagged['features']
+
+
+def tracks(hab, region, before, after):
+    habitat = ee.Image(0).paint(hab, 1).clip(region)
+
+    def brightness(dates):
+        return (s2(region).filterDate(dates[0], dates[1])
+                .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 20))
+                .map(lambda img: img.select(['B2', 'B3', 'B4', 'B8']).divide(10000)
+                     .reduce(ee.Reducer.mean()).rename('b').updateMask(clear(img)))
+                .median())
+
+    def edges(img):
+        return ee.Algorithms.CannyEdgeDetector(image=img, threshold=EDGE, sigma=1).gt(0)
+
+    old = edges(brightness(before)).focal_max(radius=2, units='pixels')
+    flat = ee.Terrain.slope(ee.Image('USGS/SRTMGL1_003')).lt(MAX_SLOPE)
+    new = edges(brightness(after)).And(old.Not()).And(flat).And(habitat.eq(1)).selfMask()
+    long_enough = new.updateMask(new.connectedPixelCount(100, True).gte(MIN_PIXELS)).toInt()
+    pts = (long_enough.addBands(long_enough)
+           .reduceToVectors(reducer=ee.Reducer.count(), geometry=region, scale=10, geometryType='centroid',
+                            eightConnected=True, labelProperty='flag', maxPixels=1e10, tileScale=4)
+           .filter(ee.Filter.gte('count', MIN_PIXELS))
+           .sort('count', False).limit(MAX_POINTS)
+           .getInfo())
+    return pts['features']
+
+
+def rnd(c, n=5):
+    return [rnd(x, n) for x in c] if isinstance(c[0], list) else [round(c[0], n), round(c[1], n)]
+
+
+def main():
+    init()
+    today = dt.date.today()
+    last, before, after = seasons(today)
+    hab = ee.FeatureCollection(HAB_ASSET)
+    region = hab.geometry().bounds().buffer(2000)
+    print(f'Vegetation {FIRST}-{last} (months {MONTHS[0]}-{MONTHS[1]}); tracks {before} -> {after}')
+
+    counts, veg = vegetation(hab, region, last)
+    print('Patches by status:', counts)
+    trk = tracks(hab, region, before, after)
+    print('Possible new tracks:', len(trk))
+
+    data = {
+        'made': today.isoformat(), 'veg_years': f'{FIRST}-{last}', 'track_seasons': [list(before), list(after)], 'counts': counts,
+        'veg': [{'type': 'Feature', 'geometry': {'type': f['geometry']['type'], 'coordinates': rnd(f['geometry']['coordinates'])},
+                 'properties': {'status': f['properties']['status'], 'early': round(f['properties']['ndvi_early'], 3),
+                                'late': round(f['properties']['ndvi_late'], 3), 'slope': round(f['properties']['slope'], 5),
+                                'years': f'{FIRST}-{last}', 'sub': f['properties'].get('SUBTYPE')}} for f in veg],
+        'tracks': [{'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': rnd(f['geometry']['coordinates'])},
+                    'properties': {'len': f['properties']['count'] * 10, 'before': '/'.join(before), 'after': '/'.join(after)}} for f in trk],
+    }
+    tmp = OUT + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
+    os.replace(tmp, OUT)   # only replaces the old file once the new one is complete
+    print(f'Wrote {os.path.normpath(OUT)}: {len(data["veg"])} flagged patches, {len(data["tracks"])} track flags')
+
+
+if __name__ == '__main__':
+    main()

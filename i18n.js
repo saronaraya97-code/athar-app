@@ -15,3 +15,35 @@ window.ATHAR_T = {
     done: 'وصلت', doneS: 'لم تتضرر أي نباتات', doneB: 'مرّ جزء من الرحلة فوق النباتات', driven: 'المسافة', metres: 'م فوق النباتات', protectedKm: 'تمت حمايتها', share: 'شارك الطريق', ground: 'سأفحص الأرض أولاً', again: 'رحلة جديدة', save: 'حفظ',
     sat: 'قمر صناعي', map: 'خريطة', relief: 'تضاريس', lHab: 'نباتات محمية', lSlope: 'كثبان حادة', lWild: 'حيوانات نادرة', lTrail: 'مسارات رسمية', locErr: 'فعّل الموقع لاستخدام هذا', netErr: 'لا يوجد اتصال. حاول مرة أخرى', noRoute: 'لا يوجد طريق هناك', pickOnMap: 'اختر من الخريطة', tapMap: 'المس الخريطة', drawHint: 'ارسم بإصبع واحد', undo: 'تراجع', ok: 'تم', cancel: 'إلغاء', del: 'حذف', steep: 'كثبان حادة في الطريق', high: 'أعلى نقطة', rare: 'شوهدت حيوانات نادرة قريباً', oneway: 'اتجاه واحد فقط. لا تقد بالعكس', level: 'المستوى', approx: 'خريطة نباتات بلا اتصال: الأرقام تقريبية', field: 'الميدان', pretend: 'نباتات تجريبية', co1: 'اسحب الميدان إلى الخريطة', co2: 'الآن اسحب نباتات أو منطقة ممنوعة أو كثيباً', co3: 'المس ارسم وارسم طريقك', recenter: 'إعادة التوسيط', ahead: 'شاهد الطريق أمامك', pause: 'إيقاف مؤقت', speed: 'السرعة', wayT: 'وجدنا الطريق', choose: 'اختر', accept: 'قبول', accepted: 'مقبولة', reject: 'رفض', detour: 'تحويلة', detours: 'تحويلات مستخدمة', keepS: 'لا شيء', useAll: 'الكل', next: 'التالي', prev: 'السابق', startP: 'البداية', endP: 'النهاية', s_circle: 'دائرة', s_rect: 'مربع', s_tri: 'مثلث', copy: 'نسخ', turn: 'تدوير', resize: 'تغيير الحجم', cover: 'خريطة النباتات الرسمية تغطي إمارة أبوظبي فقط', noPlace: 'غير موجود', noPlaceS: 'جرّب اسم المنطقة أو اختر من الخريطة', noSnap: 'لم تُفحص الطرق: لا يوجد اتصال', hwy: 'خطك يعبر طريقاً سريعاً. استخدم جسراً أو مخرجاً', realEAD: 'خريطة حقيقية: هيئة البيئة 2011–2013', goHere: 'اذهب هنا', dwarf: 'رمال وكثبان بشجيرات قصيرة.', shrubs: 'رمال وكثبان بشجيرات.', species: 'معروف هنا: الغضا والرمث وشجيرات صحراوية أخرى.', edge: 'هذا خارج الحد الدقيق بقليل.', noPlants: 'لا نباتات محمية مسجلة هنا', srcs: 'النباتات: هيئة البيئة أبوظبي، لإمارة أبوظبي فقط. الصور: سنتينل-2، 2025. الطرق: OpenStreetMap.', dhafraT: 'اختر طريقاً صحراوياً', dirs: 'الاتجاهات', steps: 'خطوات', mine: 'مباشر', roadsNo: 'لم تُفحص الطرق', classic: 'كل الأدوات' },
 };
+
+/* Convoy sharing, field reports, trip totals and offline use (features.js). */
+Object.assign(window.ATHAR_T.en, {
+  close: 'Close', convoyT: 'Share with your group', convoyS: 'Others scan this code or open the link to see the same route on their phone.',
+  convoyFine: 'The route is inside the link. Nothing is uploaded.', simpl: 'Bends under {m} m are smoothed to keep the code small.',
+  copyLink: 'Copy link', sendLink: 'Send link', gpxFile: 'GPX file', copied: 'Link copied', convoyMsg: 'Our desert route, checked by Athar. Open it to follow the same way.',
+  sharedOpen: 'Shared route opened', badLink: 'This link has no route in it',
+  repT: 'Report what you see', repS: 'Pick what it is. A photo helps.', addPhoto: 'Take photo', newPhoto: 'Change photo', notePh: 'Note (optional)',
+  atGps: 'Place: your GPS', atMap: 'Place: map centre (no GPS)', mapPt: 'map point', saveRep: 'Save', myReps: 'My reports', repNew: 'New report',
+  repSaved: 'Report saved on this phone', repFail: 'Could not save. Storage may be full.', noReps: 'No reports yet.', delete: 'Delete',
+  repKept: 'Reports stay on this phone until you export them.', exportReps: 'Export',
+  k_dmg: 'Damaged plants', k_track: 'New tyre track', k_litter: 'Litter', k_animal: 'Animal seen', k_hazard: 'Hazard',
+  stayed: 'Stayed on route', stayedS: 'Share of the drive within 60 m of the planned route',
+  allTrips: 'All your trips', trips: 'Trips', notCounted: 'Previews are not added to your totals.',
+  offReady: 'Athar now works without signal', offNow: 'No signal: using saved maps', onNow: 'Back online',
+});
+Object.assign(window.ATHAR_T.ar, {
+  close: 'إغلاق', convoyT: 'شارك مع مجموعتك', convoyS: 'يمسح الآخرون الرمز أو يفتحون الرابط ليروا نفس الطريق على هواتفهم.',
+  convoyFine: 'الطريق محفوظ داخل الرابط. لا يُرفع أي شيء.', simpl: 'تُنعَّم المنعطفات الأقل من {m} م ليبقى الرمز صغيراً.',
+  copyLink: 'نسخ الرابط', sendLink: 'إرسال الرابط', gpxFile: 'ملف GPX', copied: 'تم نسخ الرابط', convoyMsg: 'طريقنا الصحراوي، فحصه أثر. افتحه لتسلك الطريق نفسه.',
+  sharedOpen: 'تم فتح الطريق المشترك', badLink: 'لا يحتوي هذا الرابط على طريق',
+  repT: 'أبلغ عمّا تراه', repS: 'اختر النوع. الصورة تساعد.', addPhoto: 'التقط صورة', newPhoto: 'غيّر الصورة', notePh: 'ملاحظة (اختياري)',
+  atGps: 'المكان: موقعك', atMap: 'المكان: وسط الخريطة (لا يوجد GPS)', mapPt: 'نقطة على الخريطة', saveRep: 'حفظ', myReps: 'بلاغاتي', repNew: 'بلاغ جديد',
+  repSaved: 'حُفظ البلاغ على هذا الهاتف', repFail: 'تعذّر الحفظ. قد تكون الذاكرة ممتلئة.', noReps: 'لا توجد بلاغات بعد.', delete: 'حذف',
+  repKept: 'تبقى البلاغات على هذا الهاتف حتى تصدّرها.', exportReps: 'تصدير',
+  k_dmg: 'نباتات متضررة', k_track: 'أثر إطارات جديد', k_litter: 'نفايات', k_animal: 'حيوان', k_hazard: 'خطر',
+  stayed: 'البقاء على الطريق', stayedS: 'نسبة القيادة ضمن 60 م من الطريق المخطط',
+  allTrips: 'كل رحلاتك', trips: 'رحلات', notCounted: 'لا تُضاف المعاينات إلى المجموع.',
+  offReady: 'أثر يعمل الآن دون إشارة', offNow: 'لا توجد إشارة: نستخدم الخرائط المحفوظة', onNow: 'عاد الاتصال',
+});
+Object.assign(window.ATHAR_T.en, { m_layer: 'Satellite flags', m_on: 'Satellite flags shown', m_off: 'Satellite flags hidden', m_dec: 'Plants may be declining', m_rec: 'Plants may be recovering', m_trk: 'Possible new track', m_green: 'Greenness (NDVI):', m_len: 'Length', m_check: 'Found by comparing satellite images over the years. It may be wrong (for example, moving dunes or a dry year). If you pass here, a photo report helps confirm it.' });
+Object.assign(window.ATHAR_T.ar, { m_layer: 'تنبيهات الأقمار الصناعية', m_on: 'تم إظهار تنبيهات الأقمار الصناعية', m_off: 'تم إخفاء تنبيهات الأقمار الصناعية', m_dec: 'قد يكون الغطاء النباتي في تراجع', m_rec: 'قد يكون الغطاء النباتي في تعافٍ', m_trk: 'أثر جديد محتمل', m_green: 'الاخضرار (NDVI):', m_len: 'الطول', m_check: 'اكتُشف بمقارنة صور الأقمار الصناعية عبر السنين، وقد يكون خاطئاً (مثل الكثبان المتحركة أو سنة جافة). إن مررت من هنا، فبلاغ مع صورة يساعد على التأكد.' });

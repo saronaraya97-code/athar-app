@@ -4,4 +4,17 @@ A desert route that keeps off protected plants. Team TriplePoint, Tatweer Hackat
 
 This repository holds the published web app. Detours are untested ground: check the terrain before driving.
 
-Data: OpenStreetMap contributors (OpenFreeMap, Valhalla at FOSSGIS, OSRM, Photon); place search also by Esri; EAD habitat layer 147 (2011-2013) via ADSDI; AWS Terrain Tiles; Sentinel-2 cloudless 2025 by EOX (CC BY-NC-SA 4.0, modified Copernicus Sentinel data); GBIF; trails by DCT Abu Dhabi. Libraries: MapLibre GL JS, three.js, proj4js. Font: Inter.
+Data: OpenStreetMap contributors (OpenFreeMap, Valhalla at FOSSGIS, OSRM, Photon); place search also by Esri; EAD habitat layer 147 (2011-2013) via ADSDI; AWS Terrain Tiles; Sentinel-2 cloudless 2025 by EOX (CC BY-NC-SA 4.0, modified Copernicus Sentinel data); GBIF; trails by DCT Abu Dhabi. Libraries: MapLibre GL JS, three.js, proj4js, qrcode-generator (Kazuhiko Arase, MIT). Font: Inter.
+
+## Added on 18 Dec 2026 (features.js, sw.js)
+
+- **Share with your group**: the Share button on a route now opens a QR code and a link. The route is stored inside the link (after `#r=`), so nothing is uploaded. Long routes are smoothed until the link fits in a readable QR code, and the sheet states how much. The phone that opens the link checks the route against the habitat map again. The GPX file is still available from the same sheet.
+- **Field reports**: the flag button saves a report with a type (damaged plants, new tyre track, litter, animal, hazard), an optional photo and note, and the GPS position (or the map centre if there is no GPS). Reports stay on the phone (IndexedDB), appear as dots on the map, and export as one GeoJSON file with the photos included.
+- **Trip report**: shows the share of the drive within 60 m of the planned route, and running totals for all real trips (previews are not counted).
+- **Offline use**: a service worker keeps the app files and the plant maps on the phone, and saves map tiles once they have been seen. Routing and place search still need a signal; drawing a route and checking it against the plant map work without one. An amber dot next to the name shows when the phone is offline. The app can also be added to the home screen.
+
+## Satellite flags (features 9 and 10)
+
+`monitor/run_monitor.py` compares Sentinel-2 images over the years in Google Earth Engine and writes `monitor_data.json`: habitat patches whose greenness is clearly falling or rising compared with nearby patches, and possible new vehicle tracks inside habitat. The app shows them under a satellite button when the file exists. Each flag is a place to check on the ground, not confirmed damage.
+
+The workflow `.github/workflows/satellite-flags.yml` runs it on the 5th of every month (and on demand from the Actions tab) and commits the new file. The years are taken from the date, so nothing needs editing over time. It needs a repository secret `EE_KEY` holding the JSON key of a Google Cloud service account in the Earth Engine project, with the roles "Earth Engine Resource Viewer" and "Service Usage Consumer".
